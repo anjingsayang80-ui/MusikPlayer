@@ -1108,6 +1108,13 @@ class MainActivity : Activity() {
             val newPlayer=MediaPlayer()
             player=newPlayer
             PlaybackService.retainedPlayer=newPlayer
+            if(Build.VERSION.SDK_INT>=21) {
+                newPlayer.setAudioAttributes(android.media.AudioAttributes.Builder()
+                    .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC)
+                    .build())
+            }
+            newPlayer.setWakeMode(this, android.os.PowerManager.PARTIAL_WAKE_LOCK)
             newPlayer.setDataSource(this,ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,song.id))
             newPlayer.setOnCompletionListener { mp ->
                 if(requestId==playbackGeneration && player===mp) playNextInQueue()
@@ -1117,9 +1124,14 @@ class MainActivity : Activity() {
                     player=null
                     PlaybackService.retainedPlayer=null
                     try { mp.release() } catch (_:Exception) {}
-                    markSongUnplayable(song)
-                    if(songs.isNotEmpty()) playSong(current.coerceAtLeast(0)%songs.size,failedAttempts+1)
-                    else { miniPlay.text="▶"; nowTitle.text="Tidak ada lagu yang bisa diputar"; stopPlayback() }
+                    if(songs.isNotEmpty()) {
+                        Toast.makeText(this,"Lagu tidak dapat dibuka, mencoba lagu berikutnya",Toast.LENGTH_SHORT).show()
+                        playSong((nextIndex+1)%songs.size,failedAttempts+1)
+                    } else {
+                        miniPlay.text="▶"
+                        nowTitle.text="Tidak ada lagu yang bisa diputar"
+                        stopPlayback()
+                    }
                 }
                 true
             }
@@ -1132,8 +1144,8 @@ class MainActivity : Activity() {
                     player=null
                     PlaybackService.retainedPlayer=null
                     try { mp.release() } catch (_:Exception) {}
-                    markSongUnplayable(song)
-                    if(songs.isNotEmpty()) playSong(current.coerceAtLeast(0)%songs.size,failedAttempts+1)
+                    Toast.makeText(this,"File musik tidak memiliki durasi yang valid",Toast.LENGTH_SHORT).show()
+                    if(songs.isNotEmpty()) playSong((nextIndex+1)%songs.size,failedAttempts+1)
                     return@setOnPreparedListener
                 }
                 mp.setVolume(playerVolume,playerVolume)
@@ -1154,9 +1166,14 @@ class MainActivity : Activity() {
                 player?.let { try { it.release() } catch (_:Exception) {} }
                 player=null
                 PlaybackService.retainedPlayer=null
-                if(failedSong!=null) markSongUnplayable(failedSong)
-                if(songs.isNotEmpty()) playSong(nextIndex.coerceAtLeast(0)%songs.size,failedAttempts+1)
-                else { miniPlay.text="▶"; nowTitle.text="Tidak ada lagu yang bisa diputar"; stopPlayback() }
+                if(songs.isNotEmpty()) {
+                    Toast.makeText(this,"Gagal memuat " + (failedSong?.title ?: "lagu") + ": " + (e.message ?: "format tidak didukung"),Toast.LENGTH_LONG).show()
+                    playSong((nextIndex+1)%songs.size,failedAttempts+1)
+                } else {
+                    miniPlay.text="▶"
+                    nowTitle.text="Tidak ada lagu yang bisa diputar"
+                    stopPlayback()
+                }
             }
         }
     }
