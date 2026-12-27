@@ -1140,19 +1140,31 @@ class MainActivity : Activity() {
                     try { mp.release() } catch (_:Exception) {}
                     return@setOnPreparedListener
                 }
-                if(mp.duration<=0) {
-                    player=null
-                    PlaybackService.retainedPlayer=null
-                    try { mp.release() } catch (_:Exception) {}
-                    Toast.makeText(this,"File musik tidak memiliki durasi yang valid",Toast.LENGTH_SHORT).show()
-                    if(songs.isNotEmpty()) playSong((nextIndex+1)%songs.size,failedAttempts+1)
-                    return@setOnPreparedListener
+                try {
+                    if(mp.duration<=0) {
+                        player=null
+                        PlaybackService.retainedPlayer=null
+                        try { mp.release() } catch (_:Exception) {}
+                        Toast.makeText(this,"File musik tidak memiliki durasi yang valid",Toast.LENGTH_SHORT).show()
+                        if(songs.isNotEmpty()) playSong((nextIndex+1)%songs.size,failedAttempts+1)
+                        return@setOnPreparedListener
+                    }
+                    mp.setVolume(playerVolume,playerVolume)
+                    setupBassBoost(mp.audioSessionId)
+                    mp.start()
+                    miniPlay.text="Ⅱ"
+                    try { updateMediaNotification(true) } catch (_:Exception) {}
+                } catch(e:Exception) {
+                    if(requestId==playbackGeneration && player===mp) {
+                        player=null
+                        PlaybackService.retainedPlayer=null
+                        try { mp.release() } catch (_:Exception) {}
+                        miniPlay.text="▶"
+                        nowTitle.text="Musik gagal diputar"
+                        Toast.makeText(this,"Pemutaran gagal: " + (e.message ?: "kesalahan audio"),Toast.LENGTH_LONG).show()
+                        try { stopService(Intent(this,PlaybackService::class.java)) } catch (_:Exception) {}
+                    }
                 }
-                mp.setVolume(playerVolume,playerVolume)
-                setupBassBoost(mp.audioSessionId)
-                mp.start()
-                miniPlay.text="Ⅱ"
-                updateMediaNotification(true)
             }
             nowTitle.text=song.title
             nowArtist.text=song.artist
